@@ -4,6 +4,7 @@ from hmac import compare_digest
 
 import click
 from flask.cli import with_appcontext
+from sqlalchemy import insert, literal, select
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
@@ -28,6 +29,21 @@ def session_user(user_id, token):
     if user and compare_digest(session_token(user), token):
         return user
     return None
+
+
+def account_exists():
+    return db.session.scalar(select(select(User.id).exists()))
+
+
+def create_first_account(username, password):
+    statement = insert(User).from_select(
+        ["id", "username", "password_hash"],
+        select(literal(1), literal(username), literal(generate_password_hash(password)))
+        .where(~select(User.id).exists()),
+    ).returning(User.id)
+    account_id = db.session.scalar(statement)
+    db.session.commit()
+    return account_id is not None
 
 
 @click.command("set-account")

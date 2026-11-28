@@ -1,0 +1,22 @@
+<!-- app/templates/register.html -->
+{% extends "base.html" %}
+{% block title %}Create your account | Personal Reminder{% endblock %}
+{% block content %}
+<section>
+  <h1>Create your account</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form class="login" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="username">Username</label>
+    <input id="username" name="username" value="{{ username|default('') }}" autocomplete="username" maxlength="64" required>
+    <label for="password">Password (at least 12 characters)</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <label for="confirm_password">Confirm password</label>
+    <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+    <label for="setup_code">Setup code</label>
+    <input id="setup_code" name="setup_code" type="password" autocomplete="off" required>
+    <button type="submit">Create account</button>
+  </form>
+  <p><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+</section>
+{% endblock %}

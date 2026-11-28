@@ -12,6 +12,7 @@ def settings(instance_path):
     database = Path(os.environ.get("DATABASE_PATH") or default_database)
     return {
         "SECRET_KEY": os.environ.get("SECRET_KEY"),
+        "REGISTRATION_SETUP_CODE": os.environ.get("REGISTRATION_SETUP_CODE", ""),
         "SQLALCHEMY_DATABASE_URI": URL.create("sqlite", database=str(database.resolve())),
         "SQLALCHEMY_ENGINE_OPTIONS": {"hide_parameters": True},
         "SESSION_COOKIE_SECURE": production,
