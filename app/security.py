@@ -18,7 +18,24 @@ def init_security(app):
     hops = app.config["TRUSTED_PROXY_HOPS"]
     if not 1 <= hops <= 5:
         raise RuntimeError("TRUSTED_PROXY_HOPS must be between 1 and 5.")
-    if networks:
+    isolated_edge = app.config["TRUST_ISOLATED_HTTP_EDGE"]
+    if isolated_edge and networks:
+        raise RuntimeError("Choose either an isolated HTTP edge or trusted proxy networks.")
+    if isolated_edge:
+        direct = app.wsgi_app
+
+        def isolated_http_edge(environ, start_response):
+            if environ.get("HTTP_X_FORWARDED_PROTO") == "https":
+                try:
+                    client = ipaddress.ip_address(environ.get("HTTP_X_REAL_IP", ""))
+                except ValueError:
+                    return direct(environ, start_response)
+                environ = dict(environ, REMOTE_ADDR=str(client))
+                environ["wsgi.url_scheme"] = "https"
+            return direct(environ, start_response)
+
+        app.wsgi_app = isolated_http_edge
+    elif networks:
         direct = app.wsgi_app
         proxied = ProxyFix(direct, x_for=hops, x_proto=hops, x_host=0, x_port=0, x_prefix=0)
 

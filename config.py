@@ -20,6 +20,7 @@ def settings(instance_path):
         "TRUSTED_HOSTS": [host.strip() for host in os.environ.get("TRUSTED_HOSTS", "").split(",") if host.strip()] or None,
         "TRUSTED_PROXY_NETWORKS": os.environ.get("TRUSTED_PROXY_NETWORKS", ""),
         "TRUSTED_PROXY_HOPS": int(os.environ.get("TRUSTED_PROXY_HOPS", "1")),
+        "TRUST_ISOLATED_HTTP_EDGE": os.environ.get("TRUST_ISOLATED_HTTP_EDGE") == "1",
         "REQUIRE_HTTPS": os.environ.get("APP_ENV") == "production",
         "PERMANENT_SESSION_LIFETIME": timedelta(hours=8),
         "SESSION_REFRESH_EACH_REQUEST": False,

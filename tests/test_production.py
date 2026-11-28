@@ -2,6 +2,7 @@
 from contextlib import closing
 from hashlib import sha256
 
+import pytest
 from sqlalchemy import URL
 from werkzeug.security import generate_password_hash
 
@@ -15,12 +16,15 @@ from test_payments import make_plan, record
 from test_reminders import PASSWORD, app, cli, login, token
 
 
-def test_production_proxy_cookie_headers_and_spoofing(tmp_path, monkeypatch):
+@pytest.mark.parametrize("isolated_edge", [False, True])
+def test_production_proxy_cookie_headers_and_spoofing(tmp_path, monkeypatch, isolated_edge):
     monkeypatch.setenv("APP_ENV", "production")
     application = create_app({
         "TESTING": True, "SECRET_KEY": "production-test-secret-" * 3,
         "SQLALCHEMY_DATABASE_URI": URL.create("sqlite", database=str(tmp_path / "proxy.sqlite3")),
-        "TRUSTED_HOSTS": ["reminder.test"], "TRUSTED_PROXY_NETWORKS": "10.20.30.0/24",
+        "TRUSTED_HOSTS": ["reminder.test"],
+        "TRUSTED_PROXY_NETWORKS": "" if isolated_edge else "10.20.30.0/24",
+        "TRUST_ISOLATED_HTTP_EDGE": isolated_edge,
     })
     cli(application, "db", "upgrade")
     with application.app_context():
@@ -32,6 +36,11 @@ def test_production_proxy_cookie_headers_and_spoofing(tmp_path, monkeypatch):
     headers = {"X-Forwarded-For": "203.0.113.77, 198.51.100.8", "X-Forwarded-Proto": "https"}
     client = application.test_client()
     assert client.get("/login", base_url=url, headers=headers, environ_overrides={"REMOTE_ADDR": "192.0.2.9"}).status_code == 400
+    if isolated_edge:
+        headers["X-Real-IP"] = "198.51.100.8"
+        headers["X-Forwarded-For"] = "203.0.113.77"
+        invalid = {**headers, "X-Real-IP": "198.51.100.8, 203.0.113.77"}
+        assert client.get("/login", base_url=url, headers=invalid).status_code == 400
     assert client.get("/healthz", base_url=url).status_code == 200
     assert client.get("/healthz", base_url="http://unapproved.test").status_code == 400
     page = client.get("/login", base_url=url, headers=headers, environ_overrides=trusted)
