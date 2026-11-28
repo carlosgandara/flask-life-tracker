@@ -30,9 +30,6 @@
           {% if reminder.category %}
           <span class="category category-{{ reminder.category }}">{{ categories[reminder.category] }}</span>
           {% endif %}
-          {% if reminder.expected_cents %}
-          · <a href="{{ url_for('calendar.view', view='day', date=reminder.scheduled_date) }}">Open calendar day</a>
-          {% endif %}
         </p>
         {% if reminder.notes %}<p class="reminder-notes">{{ reminder.notes }}</p>{% endif %}
       </div>
