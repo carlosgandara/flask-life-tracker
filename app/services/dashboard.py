@@ -9,7 +9,8 @@ UPCOMING_DAYS = 14
 PAGE_SIZE = 15
 
 
-def dashboard_schedule(owner_id, today, start, end):
+def dashboard_schedule(owner_id, now, start, end):
+    today = now.date()
     upcoming_through = today + timedelta(days=min(UPCOMING_DAYS, (date.max - today).days))
     month_end = today.replace(day=monthrange(today.year, today.month)[1])
     through = max(upcoming_through, month_end)
@@ -23,7 +24,7 @@ def dashboard_schedule(owner_id, today, start, end):
         for event in scheduled[day]
         if not (event.skipped or event.completed_at or event.paid_in_full)
     ]
-    return scheduled, outstanding(owner_id, today, scheduled), upcoming
+    return scheduled, outstanding(owner_id, now, scheduled), upcoming
 
 
 def page_items(items, page, size=PAGE_SIZE):

@@ -17,6 +17,7 @@ from app.accounts import session_token
 from app.extensions import db
 from app.models import HistoryEvent, OccurrenceCompletion, Payment, Reminder, User
 from app.routes import calendar, main
+from app.services.calendar import PACIFIC
 
 TODAY = date(2026, 11, 28)
 NOW = datetime(2026, 11, 28, 19, tzinfo=UTC).replace(tzinfo=None)
@@ -103,7 +104,7 @@ def run():
     args = parser.parse_args()
     if args.runs < 1 or min(args.sizes) < 1:
         parser.error("sizes and runs must be positive")
-    main.pacific_today = calendar.pacific_today = lambda: TODAY
+    main.pacific_now = calendar.pacific_now = lambda: NOW.replace(tzinfo=UTC).astimezone(PACIFIC)
     print(json.dumps({"system": platform.platform(), "python": platform.python_version(), "sqlite": sqlite3.sqlite_version,
                       "runs": args.runs, "warmup": 1}), flush=True)
     for size in args.sizes:

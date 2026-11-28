@@ -6,6 +6,7 @@ import os
 import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from io import BytesIO
 from math import ceil
 from pathlib import Path
@@ -20,6 +21,7 @@ from app import create_app
 from app.extensions import db
 from app.models import Attachment, AttachmentContent, Reminder
 from app.routes import calendar, main
+from app.services.calendar import PACIFIC
 from scripts.benchmark import TODAY, seed
 
 
@@ -95,7 +97,7 @@ def probe(folder, workers, rounds):
                 assert response.data == data
         return operation, (perf_counter() - start) * 1000, response.status_code
 
-    main.pacific_today = calendar.pacific_today = lambda: TODAY
+    main.pacific_now = calendar.pacific_now = lambda: datetime.combine(TODAY, datetime.min.time(), tzinfo=PACIFIC)
     names = ("dashboard", "calendar", "complete", "payment", "upload", "download")
     work = [(name, index) for index in range(rounds) for name in names]
     before = perf_counter()

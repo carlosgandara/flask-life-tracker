@@ -1,6 +1,6 @@
 <!-- app/templates/calendar/view.html -->
 {% extends "base.html" %}
-{% from "calendar/components.html" import grid, occurrences %}
+{% from "calendar/components.html" import grid, occurrences with context %}
 {% block title %}Calendar | Personal Reminder{% endblock %}
 {% block main_class %}calendar-page{% endblock %}
 {% block content %}

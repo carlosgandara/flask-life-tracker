@@ -14,8 +14,8 @@ from test_reminders import app, cli, login, submit, token
 @pytest.fixture(autouse=True)
 def calendar_today(monkeypatch):
     # These Phase 3 cases exercise future schedules independently of Phase 4 carry-forward.
-    monkeypatch.setattr("app.routes.calendar.pacific_today", lambda: date(2026, 11, 28))
-    monkeypatch.setattr("app.routes.main.pacific_today", lambda: date(2026, 11, 28))
+    monkeypatch.setattr("app.routes.calendar.pacific_now", lambda: datetime(2026, 11, 28, tzinfo=PACIFIC))
+    monkeypatch.setattr("app.routes.main.pacific_now", lambda: datetime(2026, 11, 28, tzinfo=PACIFIC))
 
 
 @pytest.mark.parametrize(("anchor", "end", "unit", "interval", "expected"), [

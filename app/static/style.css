@@ -134,8 +134,14 @@ input[type="file"] { padding: .4rem; width: 100%; }
 .calendar-events { list-style: none; padding: 0; margin: .45rem 0; }
 .calendar-events li { margin: .25rem 0; }
 .calendar-status { display: block; font-size: .85rem; }
-.unfinished-status { color: #9d2227; font-size: 1.15rem; font-weight: 800; }
-.completed-status { color: #15594b; font-weight: 700; }
+.status-label { display: inline-block; border-radius: .3rem; padding: .05rem .4rem; font-weight: 700; }
+.status-label.calendar-status { display: table; margin-block: .2rem; }
+.unfinished-status { color: #931e29; background: #fde5e7; font-size: 1.15rem; font-weight: 800; }
+.completed-status { color: #15543a; background: #e1f3e8; }
+.due-status { color: #704500; background: #fff0c9; }
+.upcoming-status { color: #234e85; background: #e5effe; }
+.skipped-status { color: #4a5060; background: #eceef2; }
+.month-items .status-label { font-size: .75rem; padding-inline: .2rem; overflow-wrap: anywhere; }
 .unfinished-count { display: block; color: #9d2227; font-size: .78rem; }
 .unfinished-count.short { display: none; }
 .dashboard-agenda { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem 1.3rem; }

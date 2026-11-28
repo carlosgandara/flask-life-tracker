@@ -15,15 +15,14 @@ STATE_CHANGES = {
 }
 
 
-def outstanding(owner_id, today, scheduled=None):
-    """Return all currently unresolved occurrences due before the Pacific date."""
-    if today == date.min:
-        return []
+def outstanding(owner_id, now, scheduled=None):
+    """Return unresolved occurrences at or past their Pacific cutoff."""
+    today = now.date()
     if scheduled is None:
-        scheduled = calendar_events(owner_id, date.min, today - timedelta(days=1), today=today)
+        scheduled = calendar_events(owner_id, date.min, today, today=today)
     return [
-        occurrence for day in sorted(scheduled) if day < today for occurrence in scheduled[day]
-        if not occurrence.skipped and occurrence.completed_at is None and not occurrence.paid_in_full
+        occurrence for day in sorted(scheduled) if day <= today for occurrence in scheduled[day]
+        if occurrence.is_unfinished(now)
     ]
 
 

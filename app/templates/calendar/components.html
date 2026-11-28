@@ -33,25 +33,26 @@
       </a>
       {% endif %}
       {% if event.skipped and not is_carried %}
-      <span class="calendar-status">Skipped</span>
+      <span class="calendar-status status-label skipped-status">Skipped</span>
       {% elif not is_carried and event.completed_at %}
-      <span class="calendar-status completed-status">Completed{% if not compact %} · {{ (event.completed_at|pacific_time).strftime('%b %d, %Y %I:%M %p %Z') }}{% endif %}</span>
-      {% elif (is_carried or day < today) and not event.paid_in_full %}
-      <strong class="calendar-status unfinished-status">UNFINISHED</strong>
+      <span class="calendar-status status-label completed-status">Completed{% if not compact %} · {{ (event.completed_at|pacific_time).strftime('%b %d, %Y %I:%M %p %Z') }}{% endif %}</span>
+      {% elif (is_carried or event.is_unfinished(now)) and not event.paid_in_full %}
+      <strong class="calendar-status status-label unfinished-status">UNFINISHED</strong>
       {% if not compact %}
-      <p>Original due {{ event.original_date }}{% if event.scheduled_date != event.original_date %} · Rescheduled to {{ event.scheduled_date }}{% endif %} · {{ event.overdue_days(today if not is_carried else day) }} day{{ 's' if event.overdue_days(today if not is_carried else day) != 1 else '' }} overdue</p>
+      {% set overdue = event.overdue_days(day if is_carried else today) %}
+      <p>Original due {{ event.original_date }}{% if event.scheduled_date != event.original_date %} · Rescheduled to {{ event.scheduled_date }}{% endif %}{% if overdue %} · {{ overdue }} day{{ 's' if overdue != 1 else '' }} overdue{% else %} · Due time passed{% endif %}</p>
       {% endif %}
       {% elif day == today and not event.paid_in_full %}
-      <span class="calendar-status">Due today</span>
+      <span class="calendar-status status-label due-status">Due today</span>
       {% elif not event.paid_in_full %}
-      <span class="calendar-status">Upcoming</span>
+      <span class="calendar-status status-label upcoming-status">Upcoming</span>
       {% endif %}
       {% if event.expected_cents or event.paid_cents or event.paid_in_full %}
       <p class="calendar-status">
         {% if event.expected_cents %}Expected {{ event.currency }} {{ event.expected_cents|money_text }}{% endif %}
         {% if event.paid_cents %} · Paid {{ event.currency }} {{ event.paid_cents|money_text }}{% endif %}
-        {% if event.paid_in_full %}<strong class="completed-status">PAID IN FULL</strong>{% endif %}
-        {% if not event.paid_in_full and event.expected_cents and 0 < event.paid_cents < event.expected_cents %} · Partial payment{% endif %}
+        {% if event.paid_in_full %}<strong class="status-label completed-status">PAID IN FULL</strong>{% endif %}
+        {% if not event.paid_in_full and event.expected_cents and 0 < event.paid_cents < event.expected_cents %} · <span class="status-label due-status">Partial payment</span>{% endif %}
       </p>
       {% if not compact and event.plan_paid_cents is not none %}
       <p>Plan paid {{ event.currency }} {{ event.plan_paid_cents|money_text }} · Remaining {{ event.currency }} {{ event.remaining_cents|money_text }}{% if event.estimated_installments is not none %} · {{ event.estimated_installments }} estimated installments{% endif %}</p>
@@ -90,6 +91,13 @@
           {% if day and day.month == month.month %}
           {% set items = events.get(day, []) %}
           {% set unfinished_count = carried.get(day, 0) %}
+          {% if day == today %}
+          {% set timed = namespace(count=0) %}
+          {% for event in items if event.is_unfinished(now) %}
+          {% set timed.count = timed.count + 1 %}
+          {% endfor %}
+          {% set unfinished_count = unfinished_count + timed.count %}
+          {% endif %}
           <a class="day-link" href="{{ url_for('calendar.view', view='day', date=day) }}" aria-label="{{ day.strftime('%B %d, %Y') }}{% if day == selected %}, selected{% endif %}{% if items %}, {{ items|length }} reminders{% endif %}{% if unfinished_count %}, {{ unfinished_count }} unfinished{% endif %}" {% if day == today %}aria-current="date"{% endif %}>
             {{ day.day }}{% if items %}<span class="day-count">{{ items|length }}</span>{% endif %}
           </a>

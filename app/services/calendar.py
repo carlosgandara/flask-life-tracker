@@ -2,7 +2,7 @@
 from calendar import Calendar
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_
@@ -17,8 +17,12 @@ from .reminders import owned_reminders
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
+def pacific_now():
+    return datetime.now(UTC).astimezone(PACIFIC)
+
+
 def pacific_today(now=None):
-    return (now or datetime.now(UTC)).astimezone(PACIFIC).date()
+    return (now.astimezone(PACIFIC) if now is not None else pacific_now()).date()
 
 
 def pacific_time(utc_timestamp):
@@ -66,6 +70,17 @@ class Event:
 
     def overdue_days(self, day):
         return (day - self.scheduled_date).days
+
+    def is_unfinished(self, now):
+        if self.skipped or self.completed_at is not None or self.paid_in_full:
+            return False
+        today = now.date()
+        if self.scheduled_date != today:
+            return self.scheduled_date < today
+        if not self.time:
+            return False
+        cutoff = datetime.combine(today, time.fromisoformat(self.time), tzinfo=PACIFIC)
+        return cutoff.astimezone(UTC) <= now.astimezone(UTC)
 
 
 def calendar_events(owner_id, start, end, today=None):

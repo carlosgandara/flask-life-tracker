@@ -9,7 +9,7 @@ from app import create_app, models
 from app.extensions import db
 from app.models import HistoryEvent, OccurrenceCompletion, OccurrenceException, Reminder
 from app.routes import calendar, main
-from app.services.calendar import calendar_events, pacific_today
+from app.services.calendar import PACIFIC, calendar_events
 from app.services.unfinished import carry_forward
 from test_reminders import app, cli, login, submit, token
 
@@ -23,16 +23,16 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return instant.astimezone(tz)
 
-    def today():
-        return pacific_today(instant)
+    def now():
+        return instant.astimezone(PACIFIC)
 
     def set_time(value):
         nonlocal instant
         instant = datetime.fromisoformat(value)
 
     monkeypatch.setattr(models, "datetime", FixedDatetime)
-    monkeypatch.setattr(calendar, "pacific_today", today)
-    monkeypatch.setattr(main, "pacific_today", today)
+    monkeypatch.setattr(calendar, "pacific_now", now)
+    monkeypatch.setattr(main, "pacific_now", now)
     return set_time
 
 
@@ -70,6 +70,36 @@ def test_one_time_completion_and_undo(app, clock):
         assert list(db.session.scalars(db.select(HistoryEvent.kind).order_by(HistoryEvent.id))) == [
             "completed", "completion_reversed",
         ]
+
+
+def test_timed_due_status_at_pacific_cutoff(app, clock):
+    clock("2028-01-04T22:59:59+00:00")
+    client = login(app)
+    submit(client, title="Timed reminder", scheduled_date="2028-01-04", scheduled_time="15:00")
+    submit(client, title="Date-only reminder", scheduled_date="2028-01-04")
+    calendar_url = "/calendar?view=day&date=2028-01-04"
+    assert client.get(calendar_url).text.count("due-status") == 2
+
+    clock("2028-01-04T23:00:00+00:00")
+    page = client.get("/").text
+    unfinished = page.split('id="unfinished"', 1)[1].split('id="due"', 1)[0]
+    due = page.split('id="due"', 1)[1].split('id="upcoming"', 1)[0]
+    assert "Timed reminder" in unfinished and "Due time passed" in unfinished
+    assert "Timed reminder" not in due and "Date-only reminder" in due
+    assert "1 unfinished" in page
+    assert "unfinished-status" in client.get(calendar_url).text
+    assert post_action(client, action_url("2028-01-04")).status_code == 303
+    assert "completed-status" in client.get(calendar_url).text
+
+
+def test_timed_status_does_not_reset_when_pacific_clocks_fall_back(app, clock):
+    clock("2028-11-05T08:29:00+00:00")
+    client = login(app)
+    submit(client, title="Repeated hour", scheduled_date="2028-11-05", scheduled_time="01:30")
+    calendar_url = "/calendar?view=day&date=2028-11-05"
+    assert "due-status" in client.get(calendar_url).text
+    clock("2028-11-05T09:15:00+00:00")
+    assert "unfinished-status" in client.get(calendar_url).text
 
 
 def test_independent_recurring_occurrences_and_carry_across_year(app, clock):

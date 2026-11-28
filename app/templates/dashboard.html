@@ -1,6 +1,6 @@
 <!-- app/templates/dashboard.html -->
 {% extends "base.html" %}
-{% from "calendar/components.html" import grid, occurrences %}
+{% from "calendar/components.html" import grid, occurrences with context %}
 {% block title %}Dashboard | Personal Reminder{% endblock %}
 {% block main_class %}calendar-page{% endblock %}
 {% macro pager(key, label) %}

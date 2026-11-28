@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from flask import Blueprint, abort, redirect, render_template, request, url_for
 
-from ..services.calendar import calendar_events, month_grid, month_offset, pacific_today
+from ..services.calendar import calendar_events, month_grid, month_offset, pacific_now
 from ..services.dashboard import page_items
 from ..services.unfinished import carry_forward
 from ..validators.reminders import parse_date
@@ -17,7 +17,8 @@ def view():
     user = current_user()
     if user is None:
         return redirect(url_for("auth.login"))
-    today = pacific_today()
+    now = pacific_now()
+    today = now.date()
     try:
         anchor = parse_date(request.args["date"]) if "date" in request.args else today
     except ValueError:
@@ -61,7 +62,7 @@ def view():
         items.extend((event, False) for event in scheduled.get(day, []))
         agenda[day] = page_items(items, page if mode == "day" else 1, 15 if mode == "day" else 5)
     return render_template(
-        "calendar/view.html", user=user, today=today, anchor=anchor, mode=mode,
+        "calendar/view.html", user=user, now=now, today=today, anchor=anchor, mode=mode,
         months=months, grids=grids, days=days, events=scheduled, carried=carried, agenda=agenda, page=page,
         previous=previous, following=following,
     )
