@@ -33,13 +33,14 @@
     <article class="calendar-day{% if day == anchor %} selected-day{% endif %}">
       <h2>{{ day.strftime('%A, %B %d, %Y') }}</h2>
       {% set items, has_more = agenda[day] %}
+      {% if mode == 'week' and has_more %}
+      <a href="{{ url_for('calendar.view', view='day', date=day) }}">All reminders for this day</a>
+      {% endif %}
       {% if items %}
       {{ occurrences(items|selectattr('1')|map(attribute='0')|list, day, today, is_carried=true) }}
       {{ occurrences(items|rejectattr('1')|map(attribute='0')|list, day, today) }}
       {% else %}<p>No reminders on this page.</p>{% endif %}
-      {% if mode == 'week' and has_more %}
-      <a href="{{ url_for('calendar.view', view='day', date=day) }}">View all reminders for this day</a>
-      {% elif mode == 'day' and (page > 1 or has_more) %}
+      {% if mode == 'day' and (page > 1 or has_more) %}
       <nav class="actions pagination" aria-label="Daily reminder pages">
         {% if page > 1 %}<a href="{{ url_for('calendar.view', view='day', date=day, page=page-1) }}">Previous page</a>{% endif %}
         <span>Page {{ page }}</span>

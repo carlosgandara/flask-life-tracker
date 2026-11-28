@@ -110,8 +110,8 @@
           {% endif %}
           {% if not compact and items %}
           <div class="month-items">
+            {% if items|length > 2 %}<a href="{{ url_for('calendar.view', view='day', date=day) }}">All reminders for this day</a>{% endif %}
             {{ occurrences(items[:2], day, today, true) }}
-            {% if items|length > 2 %}<a href="{{ url_for('calendar.view', view='day', date=day) }}">View all {{ items|length }}</a>{% endif %}
           </div>
           {% endif %}
           {% endif %}
