@@ -1,0 +1,32 @@
+<!-- app/templates/base.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Personal Reminder{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <a class="brand" href="{{ url_for('main.dashboard') }}">Personal Reminder</a>
+    {% if user %}
+    <nav aria-label="Main navigation">
+      {% for endpoint, label in [('main.dashboard', 'Dashboard'), ('calendar.view', 'Calendar'), ('reminders.index', 'Reminders'), ('history.index', 'History'), ('main.settings', 'Settings')] %}
+      {% set current = request.endpoint == endpoint or (endpoint == 'reminders.index' and request.blueprint in ['reminders', 'details', 'payments']) %}
+      <a href="{{ url_for(endpoint) }}"{% if current %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form class="header-signout" method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Sign out</button>
+    </form>
+    {% endif %}
+  </header>
+  <main id="main-content" tabindex="-1" class="{% block main_class %}{% endblock %}">
+    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!-- app/templates/reminders/index.html -->
+{% extends "base.html" %}
+{% block title %}Reminders | Personal Reminder{% endblock %}
+{% block main_class %}reminder-list-page{% endblock %}
+{% block content %}
+<section>
+  <div class="page-heading">
+    <h1>Reminders</h1>
+    <a class="button" href="{{ url_for('reminders.create') }}">Add reminder</a>
+  </div>
+  <form class="actions" method="get">
+    <label for="category">Category</label>
+    <select id="category" name="category">
+      <option value="">All categories</option>
+      {% for key, label in categories.items() %}
+      <option value="{{ key }}" {% if category == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+  {% if pagination.items %}
+  <ul class="reminder-list">
+    {% for reminder in pagination.items %}
+    <li>
+      <div>
+        <h2>{{ reminder.title }}</h2>
+        <p>
+          <time datetime="{{ reminder.scheduled_date.isoformat() }}">{{ reminder.scheduled_date.strftime('%b %d, %Y') }}</time>
+          {% if reminder.scheduled_time %} · <time datetime="{{ reminder.scheduled_time.isoformat(timespec='minutes') }}">{{ reminder.scheduled_time.strftime('%I:%M %p').lstrip('0') }} Pacific</time>{% endif %}
+          {% if reminder.category %}
+          <span class="category category-{{ reminder.category }}">{{ categories[reminder.category] }}</span>
+          {% endif %}
+        </p>
+        {% if reminder.notes %}<p class="reminder-notes">{{ reminder.notes }}</p>{% endif %}
+        {% if reminder.expected_cents %}
+        <a href="{{ url_for('calendar.view', view='day', date=reminder.scheduled_date) }}">View scheduled payment</a>
+        {% endif %}
+      </div>
+      <div class="actions">
+        <a href="{{ url_for('details.view', reminder_id=reminder.series_id or reminder.id) }}">Details</a>
+        <a href="{{ url_for('reminders.edit', reminder_id=reminder.id) }}" aria-label="Edit {{ reminder.title }}">Edit</a>
+        <a href="{{ url_for('reminders.delete', reminder_id=reminder.id) }}" aria-label="Delete {{ reminder.title }}">Delete</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ "No reminders in this category." if category else "No reminders yet." }}</p>
+  {% endif %}
+  {% if pagination.has_prev or pagination.has_next %}
+  <nav class="actions" aria-label="Reminder pages">
+    {% if pagination.has_prev %}<a href="{{ url_for('reminders.index', page=pagination.prev_num, category=category) }}">Previous</a>{% endif %}
+    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a href="{{ url_for('reminders.index', page=pagination.next_num, category=category) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

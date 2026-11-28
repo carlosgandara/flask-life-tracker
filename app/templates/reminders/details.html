@@ -1,0 +1,120 @@
+<!-- app/templates/reminders/details.html -->
+{% extends "base.html" %}
+{% block title %}Reminder details | Personal Reminder{% endblock %}
+{% block main_class %}reminder-list-page{% endblock %}
+{% block content %}
+{% set accept = "image/jpeg,image/png,image/webp,application/pdf" %}
+<section>
+  <h1>{{ scope.title }}</h1>
+  {% if scope.payment %}
+  <p>Transaction #{{ scope.payment.id }} · {{ scope.payment.currency }} {{ scope.payment.amount_cents|money_text }}</p>
+  {% elif scope.original %}
+  <p>Scheduled {{ scope.scheduled }}{% if scope.original != scope.scheduled %} · Originally {{ scope.original }}{% endif %}</p>
+  {% endif %}
+  <nav class="actions" aria-label="Reminder details">
+    {% if scope.original or scope.payment %}<a href="{{ url_for('details.view', reminder_id=scope.root.id) }}">Reminder series</a>{% endif %}
+    {% if scope.payment %}<a href="{{ url_for('history.index', series=scope.root.id) }}">Transaction history</a>{% endif %}
+    {% if scope.payment and scope.original %}<a href="{{ url_for('details.view', reminder_id=scope.root.id, occurrence=scope.original) }}">Occurrence details</a>{% endif %}
+    {% if scope.original and not scope.payment %}<a href="{{ url_for('calendar.view', view='day', date=scope.scheduled) }}">Calendar day</a>{% endif %}
+  </nav>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if not scope.payment %}
+  {% if scope.original and scope.segment.notes %}
+  <h2>Series notes</h2>
+  <p class="reminder-notes">{{ scope.segment.notes }}</p>
+  {% endif %}
+  <h2>{{ "Occurrence notes" if scope.original else "Series notes" }}</h2>
+  <form method="post" class="reminder-form" action="{{ url_for('details.view', **scope_args) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="notes">Plain-text notes</label>
+    <textarea id="notes" name="notes" rows="4" maxlength="4000">{{ (scope.occurrence_note if scope.original else scope.root.notes) or "" }}</textarea>
+    <div><button type="submit" name="action" value="notes">Save notes</button></div>
+  </form>
+  {% if series_links %}
+  <h2>Series links</h2>
+  <ul>
+    {% for link in series_links %}
+    <li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label or link.url }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h2>{{ "Occurrence links" if scope.original else "Website links" }}</h2>
+  {% if links %}
+  <ul class="reminder-list">
+    {% for link in links %}
+    <li>
+      <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label or link.url }}</a>
+      <form method="post" action="{{ url_for('details.view', **scope_args) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="link_id" value="{{ link.id }}">
+        <button type="submit" name="action" value="remove_link">Remove link</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" class="reminder-form" action="{{ url_for('details.view', **scope_args) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="label">Link label (optional)</label>
+    <input id="label" name="label" maxlength="120">
+    <label for="url">Website address</label>
+    <input id="url" name="url" type="url" maxlength="2048" required>
+    <div><button type="submit" name="action" value="add_link">Add link</button></div>
+  </form>
+  {% endif %}
+  <h2>{{ "Transaction attachments" if scope.payment else "Attachments" }}</h2>
+  {% if attachments.items %}
+  <ul class="reminder-list">
+    {% for item in attachments.items %}
+    <li>
+      <div>
+        <h3>{{ item.filename }}</h3>
+        <p>{{ item.size_bytes }} bytes{% if item.payment_id %} · Transaction #{{ item.payment_id }}{% elif scope.original and not item.original_date %} · Series attachment{% endif %}</p>
+        {% if item.description %}<p class="reminder-notes">{{ item.description }}</p>{% endif %}
+        <div class="actions">
+          {% if item.content_type.startswith("image/") %}
+          <a href="{{ url_for('details.serve', attachment_id=item.id, mode='preview') }}" target="_blank" rel="noopener">Preview image</a>
+          {% endif %}
+          <a href="{{ url_for('details.serve', attachment_id=item.id, mode='download') }}">Download</a>
+        </div>
+      </div>
+      <details>
+        <summary>Remove attachment</summary>
+        <form method="post" action="{{ url_for('details.remove', attachment_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="danger">Confirm removal</button>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No attachments yet.</p>
+  {% endif %}
+  {% if attachments.has_prev or attachments.has_next %}
+  <nav class="actions" aria-label="Attachment pages">
+    {% if attachments.has_prev %}<a href="{{ url_for('details.view', page=attachments.prev_num, **scope_args) }}">Previous</a>{% endif %}
+    <span>Page {{ attachments.page }} of {{ attachments.pages }}</span>
+    {% if attachments.has_next %}<a href="{{ url_for('details.view', page=attachments.next_num, **scope_args) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  <p>JPEG, PNG, WebP or PDF, up to 5 MiB per file.</p>
+  <form method="post" enctype="multipart/form-data" class="reminder-form" action="{{ url_for('details.upload', **scope_args) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="files">Choose files</label>
+    <input id="files" type="file" name="files" accept="{{ accept }}" multiple required>
+    <label for="description">Description (optional)</label>
+    <textarea id="description" name="description" maxlength="4000" rows="2"></textarea>
+    <div><button type="submit">Upload files</button></div>
+  </form>
+  <details>
+    <summary>Take a photo</summary>
+    <form method="post" enctype="multipart/form-data" class="reminder-form" action="{{ url_for('details.upload', **scope_args) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="camera">Camera photo</label>
+      <input id="camera" type="file" name="files" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+      <div><button type="submit">Upload photo</button></div>
+    </form>
+  </details>
+</section>
+{% endblock %}

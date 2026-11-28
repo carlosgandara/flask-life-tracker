@@ -1,0 +1,136 @@
+<!-- app/templates/reminders/form.html -->
+{% extends "base.html" %}
+{% set heading = "Edit reminder" if reminder else "Add reminder" %}
+{% block title %}{{ heading }} | Personal Reminder{% endblock %}
+{% macro field_error(name) %}
+  {% if name in errors %}<p id="{{ name }}-error" role="alert">{{ errors[name] }}</p>{% endif %}
+{% endmacro %}
+{% macro invalid_attributes(name) %}
+  {% if name in errors %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+{% endmacro %}
+{% macro save_actions(label) %}
+  <div class="actions">
+    <button type="submit">{{ label }}</button>
+    <a href="{{ url_for('reminders.index') }}">Cancel</a>
+  </div>
+{% endmacro %}
+{% block content %}
+<section>
+  <h1>{{ heading }}</h1>
+  {% if errors %}<p class="error-summary" role="alert">Review the highlighted fields before saving.</p>{% endif %}
+  <form class="reminder-form" method="post"{% if not reminder %} enctype="multipart/form-data"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if scopes %}
+    <label for="scope">Apply changes to</label>
+    <select id="scope" name="scope">
+      {% for key, label in scopes.items() %}
+      <option value="{{ key }}" {% if scope == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <label for="title">Title</label>
+    <input id="title" name="title" value="{{ values.get('title', '') }}"
+           maxlength="{{ title_limit }}" required {{ invalid_attributes('title') }}>
+    {{ field_error('title') }}
+    <label for="scheduled_date">Scheduled date</label>
+    <input id="scheduled_date" name="scheduled_date" type="date"
+           value="{{ values.get('scheduled_date', '') }}" required {{ invalid_attributes('scheduled_date') }}>
+    {{ field_error('scheduled_date') }}
+    {% if not reminder %}{{ save_actions("Add reminder") }}{% endif %}
+    <details {% if errors.get('scheduled_time') or errors.get('category') or values.get('category') or values.get('scheduled_time') %}open{% endif %}>
+      <summary>Time and category</summary>
+      <div class="optional-fields">
+        <label for="scheduled_time">Time (Pacific)</label>
+        <input id="scheduled_time" name="scheduled_time" type="time"
+               value="{{ values.get('scheduled_time', '') }}" {{ invalid_attributes('scheduled_time') }}>
+        {{ field_error('scheduled_time') }}
+        <label for="category">Category</label>
+        <select id="category" name="category" {{ invalid_attributes('category') }}>
+          <option value="">Uncategorized</option>
+          {% for key, label in categories.items() %}
+          <option value="{{ key }}" {% if values.get('category') == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error('category') }}
+      </div>
+    </details>
+    <details {% if errors.get('notes') or errors.get('website') or values.get('notes') or values.get('occurrence_notes') or values.get('website') %}open{% endif %}>
+      <summary>Notes and links</summary>
+      <div class="optional-fields">
+        <label for="notes">{{ "Series notes" if scopes else "Notes" }}</label>
+        <textarea id="notes" name="notes" maxlength="{{ notes_limit }}" rows="4" {{ invalid_attributes('notes') }}>{{ values.get('notes', '') }}</textarea>
+        {% if not scopes or scope != "one" %}{{ field_error('notes') }}{% endif %}
+        {% if scopes %}
+        <label for="occurrence_notes">Occurrence notes (applies to this occurrence only)</label>
+        <textarea id="occurrence_notes" name="occurrence_notes" maxlength="{{ notes_limit }}" rows="3" {{ invalid_attributes('notes') if scope == "one" }}>{{ values.get('occurrence_notes', '') }}</textarea>
+        {% if scope == "one" %}{{ field_error('notes') }}{% endif %}
+        {% endif %}
+        {% if reminder %}
+        <a href="{{ url_for('details.view', reminder_id=reminder.series_id or reminder.id, occurrence=request.args.get('occurrence')) }}">Manage website links</a>
+        {% else %}
+        <label for="website">Website address (optional)</label>
+        <input id="website" name="website" type="url" maxlength="2048" value="{{ values.get('website', '') }}" {{ invalid_attributes('website') }}>
+        {{ field_error('website') }}
+        {% endif %}
+      </div>
+    </details>
+    <details {% if values.get('repeat_unit') or errors.get('repeat_unit') or errors.get('repeat_interval') or errors.get('repeat_until') %}open{% endif %}>
+      <summary>Recurrence</summary>
+      <div class="optional-fields">
+        {% if scopes %}<p>Repeat settings apply to future occurrences or the entire series.</p>{% endif %}
+        <label for="repeat_unit">Repeat unit</label>
+        <select id="repeat_unit" name="repeat_unit" {{ invalid_attributes('repeat_unit') }}>
+          <option value="">Never</option>
+          {% for key, label in repeat_units.items() %}
+          <option value="{{ key }}" {% if values.get('repeat_unit') == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error('repeat_unit') }}
+        <label for="repeat_interval">Repeat every</label>
+        <input id="repeat_interval" name="repeat_interval" type="number" min="1" max="365"
+               value="{{ values.get('repeat_interval', 1) }}" {{ invalid_attributes('repeat_interval') }}>
+        {{ field_error('repeat_interval') }}
+        <label for="repeat_until">End date (optional)</label>
+        <input id="repeat_until" name="repeat_until" type="date"
+               value="{{ values.get('repeat_until', '') }}" {{ invalid_attributes('repeat_until') }}>
+        {{ field_error('repeat_until') }}
+      </div>
+    </details>
+    <details {% if values.get('expected_cents') or errors.get('expected_cents') or errors.get('obligation_cents') or errors.get('currency') or errors.get('financial') %}open{% endif %}>
+      <summary>Financial information</summary>
+      <div class="optional-fields">
+        {% if scopes %}<p>The expected amount applies to the selected schedule. Currency and total obligation apply to the entire plan. These settings are ignored when editing one occurrence.</p>{% endif %}
+        {% if errors.get('financial') %}<p role="alert">{{ errors.financial }}</p>{% endif %}
+        <label for="expected_cents">Expected payment amount</label>
+        <input id="expected_cents" name="expected_cents" inputmode="decimal" maxlength="13"
+               value="{{ values.get('expected_cents', '') }}" {{ invalid_attributes('expected_cents') }}>
+        {{ field_error('expected_cents') }}
+        <label for="obligation_cents">Total obligation (optional)</label>
+        <input id="obligation_cents" name="obligation_cents" inputmode="decimal" maxlength="13"
+               value="{{ values.get('obligation_cents', '') }}" {{ invalid_attributes('obligation_cents') }}>
+        {{ field_error('obligation_cents') }}
+        <label for="currency">Currency</label>
+        <select id="currency" name="currency" {{ invalid_attributes('currency') }}>
+          {% for code in currencies %}
+          <option {% if values.get('currency', 'USD') == code %}selected{% endif %}>{{ code }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error('currency') }}
+      </div>
+    </details>
+    <details {% if errors.get('files') %}open{% endif %}>
+      <summary>Attachments</summary>
+      <div class="optional-fields">
+        {% if reminder %}
+        <a href="{{ url_for('details.view', reminder_id=reminder.series_id or reminder.id, occurrence=request.args.get('occurrence')) }}">Manage attachments</a>
+        {% else %}
+        <label for="files">JPEG, PNG, WebP or PDF, up to 5 MiB each</label>
+        <input id="files" name="files" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple {{ invalid_attributes('files') }}>
+        {{ field_error('files') }}
+        {% endif %}
+      </div>
+    </details>
+    {% if reminder %}{{ save_actions("Save changes") }}{% endif %}
+  </form>
+</section>
+{% endblock %}

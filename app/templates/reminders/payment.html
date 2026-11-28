@@ -1,0 +1,24 @@
+<!-- app/templates/reminders/payment.html -->
+{% extends "base.html" %}
+{% block title %}Record payment | Personal Reminder{% endblock %}
+{% block content %}
+<section>
+  <h1>Record payment</h1>
+  <p>{{ reminder.title }}{% if original %} · Scheduled for {{ scheduled }}{% endif %}</p>
+  <p>Expected {{ balance.currency }} {{ expected|money_text }}{% if balance.remaining is not none %} · Remaining {{ balance.currency }} {{ balance.remaining|money_text }}{% endif %}</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form class="reminder-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="idempotency_key" value="{{ values.idempotency_key }}">
+    <label for="amount">Amount paid ({{ balance.currency }})</label>
+    <input id="amount" name="amount" inputmode="decimal" maxlength="13" required value="{{ values.amount }}">
+    <label for="notes">Payment note (optional)</label>
+    <textarea id="notes" name="notes" rows="3" maxlength="4000">{{ values.notes }}</textarea>
+    <div class="actions">
+      <button type="submit" name="action" value="payment">Record payment</button>
+      {% if can_complete %}<button type="submit" name="action" value="complete">Record and complete</button>{% endif %}
+      <a href="{{ url_for('calendar.view', view='day', date=scheduled) if original else url_for('main.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

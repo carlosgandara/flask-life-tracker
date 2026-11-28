@@ -1,0 +1,92 @@
+<!-- app/templates/history/index.html -->
+{% extends "base.html" %}
+{% block title %}History | Personal Reminder{% endblock %}
+{% block main_class %}reminder-list-page{% endblock %}
+{% block content %}
+<section>
+  <h1>History</h1>
+  <form method="get" class="history-filters">
+    {% if filters.series %}<input type="hidden" name="series" value="{{ filters.series }}">{% endif %}
+    <label>Reminder <input name="title" maxlength="120" value="{{ filters.title }}"></label>
+    <label>Event
+      <select name="kind">
+        <option value="">All events</option>
+        {% for key, label in labels.items() %}
+        <option value="{{ key }}" {% if filters.kind == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Category
+      <select name="category">
+        <option value="">All categories</option>
+        {% for key, label in categories.items() %}
+        <option value="{{ key }}" {% if filters.category == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>From <input name="start" type="date" value="{{ filters.start }}"></label>
+    <label>Through <input name="end" type="date" value="{{ filters.end }}"></label>
+    <button type="submit">Filter</button>
+    {% if filters.series %}<a href="{{ url_for('history.index') }}">All reminders</a>{% endif %}
+  </form>
+  {% if records.items %}
+  <ol class="reminder-list">
+    {% for row in records.items %}
+    {% set payment = payments.get(row.id) %}
+    <li>
+      <div>
+        <h2>{{ row.title }}</h2>
+        <p><strong {% if row.kind == 'completed' %}class="completed-status"{% endif %}>{{ labels[row.kind] }}</strong>
+          {% if row.occurred_at %}{% set local = row.occurred_at|pacific_time %} · <time datetime="{{ local.isoformat() }}">{{ local.strftime('%b %d, %Y %I:%M %p %Z') }}</time>{% else %} · Date unknown{% endif %}
+        </p>
+        {% if payment %}
+        <p>Transaction #{{ payment.id }} · {{ payment.currency }} {{ payment.amount_cents|money_text }}
+          {% if payment.expected_cents %} · Expected {{ payment.currency }} {{ payment.expected_cents|money_text }}{% endif %}
+          {% if payment.reverses_id %} · Reverses transaction #{{ payment.reverses_id }}{% endif %}
+          {% if payment.id in reversed_ids %} · Reversed{% endif %}
+        </p>
+        {% if payment.id in remaining %}<p>Balance after transaction {{ payment.currency }} {{ remaining[payment.id]|money_text }}</p>{% endif %}
+        {% endif %}
+        {% if not payment or payment.original_date %}
+        <p>Original due {{ row.original_date }}
+          {% if row.scheduled_date != row.original_date %} · Scheduled for {{ row.scheduled_date }}{% endif %}
+          {% if row.previous_date and row.previous_date != row.scheduled_date %} · Previously {{ row.previous_date }}{% endif %}
+        </p>
+        {% else %}<p>Additional plan payment</p>{% endif %}
+        {% if row.notes %}<p class="reminder-notes">{{ row.notes }}</p>{% endif %}
+        {% if payment %}
+        <a href="{{ url_for('details.view', reminder_id=row.reminder_id, payment=payment.id) }}">Transaction attachments</a>
+        {% else %}
+        <a href="{{ url_for('details.view', reminder_id=row.reminder_id, occurrence=row.original_date) }}">Occurrence details</a>
+        {% endif %}
+      </div>
+      {% if row.kind == 'completed' and current.get((row.reminder_id, row.original_date)) == row.id %}
+      <form method="post" action="{{ url_for('reminders.undo_completed', reminder_id=row.reminder_id, original=row.original_date) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="origin" value="history">
+        <input type="hidden" name="event_id" value="{{ row.id }}">
+        <button type="submit">Undo completion</button>
+      </form>
+      {% endif %}
+      {% if payment and not payment.reverses_id and payment.id not in reversed_ids %}
+      <details>
+        <summary>Reverse payment</summary>
+        <form method="post" action="{{ url_for('payments.reverse', payment_id=payment.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="danger">Confirm reversal</button>
+        </form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p>No matching history.</p>{% endif %}
+  {% if records.has_prev or records.has_next %}
+  <nav class="actions" aria-label="History pages">
+    {% if records.has_prev %}<a href="{{ url_for('history.index', page=records.prev_num, **filters) }}">Previous</a>{% endif %}
+    <span>Page {{ records.page }} of {{ records.pages }}</span>
+    {% if records.has_next %}<a href="{{ url_for('history.index', page=records.next_num, **filters) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

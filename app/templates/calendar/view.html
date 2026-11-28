@@ -1,0 +1,54 @@
+<!-- app/templates/calendar/view.html -->
+{% extends "base.html" %}
+{% from "calendar/components.html" import grid, occurrences %}
+{% block title %}Calendar | Personal Reminder{% endblock %}
+{% block main_class %}calendar-page{% endblock %}
+{% block content %}
+<section>
+  <div class="page-heading">
+    <div><h1>Calendar</h1><p>Selected <time datetime="{{ anchor }}">{{ anchor.strftime('%b %d, %Y') }}</time></p></div>
+    <a class="button" href="{{ url_for('reminders.create', date=anchor) }}">Add reminder</a>
+  </div>
+  <nav class="actions calendar-navigation" aria-label="Calendar views">
+    {% for key, label in (('year', 'Year'), ('month', 'Month'), ('week', 'Week'), ('day', 'Day')) %}
+    <a href="{{ url_for('calendar.view', view=key, date=anchor) }}" {% if mode == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <nav class="actions calendar-navigation" aria-label="Calendar dates">
+    {% if previous %}<a href="{{ url_for('calendar.view', view=mode, date=previous) }}">Previous</a>{% endif %}
+    <a href="{{ url_for('calendar.view', view=mode, date=today) }}">Today</a>
+    {% if following %}<a href="{{ url_for('calendar.view', view=mode, date=following) }}">Next</a>{% endif %}
+  </nav>
+  {% if mode == 'year' %}
+  <h2>{{ anchor.year }}</h2>
+  <div class="dashboard-months">
+    {% for month in months %}
+    {{ grid(month, grids[loop.index0], events, carried, today, true, anchor) }}
+    {% endfor %}
+  </div>
+  {% elif mode == 'month' %}
+  {{ grid(months[0], grids[0], events, carried, today, false, anchor) }}
+  {% else %}
+    {% for day in days %}
+    <article class="calendar-day{% if day == anchor %} selected-day{% endif %}">
+      <h2>{{ day.strftime('%A, %B %d, %Y') }}</h2>
+      {% set items, has_more = agenda[day] %}
+      {% if items %}
+      {{ occurrences(items|selectattr('1')|map(attribute='0')|list, day, today, is_carried=true) }}
+      {{ occurrences(items|rejectattr('1')|map(attribute='0')|list, day, today) }}
+      {% else %}<p>No reminders on this page.</p>{% endif %}
+      {% if mode == 'week' and has_more %}
+      <a href="{{ url_for('calendar.view', view='day', date=day) }}">View all reminders for this day</a>
+      {% elif mode == 'day' and (page > 1 or has_more) %}
+      <nav class="actions pagination" aria-label="Daily reminder pages">
+        {% if page > 1 %}<a href="{{ url_for('calendar.view', view='day', date=day, page=page-1) }}">Previous page</a>{% endif %}
+        <span>Page {{ page }}</span>
+        {% if has_more %}<a href="{{ url_for('calendar.view', view='day', date=day, page=page+1) }}">Next page</a>{% endif %}
+      </nav>
+      {% endif %}
+      <a href="{{ url_for('reminders.create', date=day) }}">Add reminder</a>
+    </article>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endblock %}

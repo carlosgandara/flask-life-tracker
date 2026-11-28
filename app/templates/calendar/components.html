@@ -1,0 +1,117 @@
+<!-- app/templates/calendar/components.html -->
+{% macro occurrence_action(event, day, origin) %}
+  {% if not event.skipped %}
+  <form method="post" class="occurrence-action"
+        action="{{ url_for('reminders.undo_completed' if event.completed_at else 'reminders.mark_completed',
+                           reminder_id=event.series_id if event.completed_at else event.segment_id,
+                           original=event.original_date) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="origin" value="{{ origin }}">
+    <input type="hidden" name="date" value="{{ day }}">
+    {% if event.completion_event_id %}<input type="hidden" name="event_id" value="{{ event.completion_event_id }}">{% endif %}
+    {% if not event.completed_at and origin == "calendar" %}
+    <details>
+      <summary>Add completion notes</summary>
+      <label>Notes <textarea name="notes" maxlength="4000" rows="2"></textarea></label>
+    </details>
+    {% endif %}
+    <button type="submit">{{ 'Undo completion' if event.completed_at else 'Mark as completed' }}</button>
+  </form>
+  {% endif %}
+{% endmacro %}
+
+{% macro occurrences(items, day, today, compact=false, is_carried=false, origin='calendar') %}
+  {% if items %}
+  <ul class="calendar-events">
+    {% for event in items %}
+    <li>
+      {% if event.time %}<time>{{ event.time }}</time>{% endif %}
+      <a href="{{ url_for('reminders.edit', reminder_id=event.segment_id, occurrence=event.original_date) }}">{{ event.title }}</a>
+      {% if event.attachment_count or not compact %}
+      <a class="calendar-status" href="{{ url_for('details.view', reminder_id=event.series_id, occurrence=event.original_date) }}">
+        {% if event.attachment_count %}{{ event.attachment_count }} attachment{{ 's' if event.attachment_count != 1 else '' }}{% else %}Details{% endif %}
+      </a>
+      {% endif %}
+      {% if event.skipped and not is_carried %}
+      <span class="calendar-status">Skipped</span>
+      {% elif not is_carried and event.completed_at %}
+      <span class="calendar-status completed-status">Completed{% if not compact %} · {{ (event.completed_at|pacific_time).strftime('%b %d, %Y %I:%M %p %Z') }}{% endif %}</span>
+      {% elif (is_carried or day < today) and not event.paid_in_full %}
+      <strong class="calendar-status unfinished-status">UNFINISHED</strong>
+      {% if not compact %}
+      <p>Original due {{ event.original_date }}{% if event.scheduled_date != event.original_date %} · Rescheduled to {{ event.scheduled_date }}{% endif %} · {{ event.overdue_days(today if not is_carried else day) }} day{{ 's' if event.overdue_days(today if not is_carried else day) != 1 else '' }} overdue</p>
+      {% endif %}
+      {% elif day == today and not event.paid_in_full %}
+      <span class="calendar-status">Due today</span>
+      {% elif not event.paid_in_full %}
+      <span class="calendar-status">Upcoming</span>
+      {% endif %}
+      {% if event.expected_cents or event.paid_cents or event.paid_in_full %}
+      <p class="calendar-status">
+        {% if event.expected_cents %}Expected {{ event.currency }} {{ event.expected_cents|money_text }}{% endif %}
+        {% if event.paid_cents %} · Paid {{ event.currency }} {{ event.paid_cents|money_text }}{% endif %}
+        {% if event.paid_in_full %}<strong class="completed-status">PAID IN FULL</strong>{% endif %}
+        {% if not event.paid_in_full and event.expected_cents and 0 < event.paid_cents < event.expected_cents %} · Partial payment{% endif %}
+      </p>
+      {% if not compact and event.plan_paid_cents is not none %}
+      <p>Plan paid {{ event.currency }} {{ event.plan_paid_cents|money_text }} · Remaining {{ event.currency }} {{ event.remaining_cents|money_text }}{% if event.estimated_installments is not none %} · {{ event.estimated_installments }} estimated installments{% endif %}</p>
+      {% endif %}
+      {% if not compact and not event.skipped and not event.paid_in_full and event.expected_cents %}
+      <a href="{{ url_for('payments.record', reminder_id=event.segment_id, occurrence=event.original_date) }}">Record payment</a>
+      {% endif %}
+      {% endif %}
+      {% if not compact and event.scheduled_date != event.original_date %}<span class="calendar-status">Moved from {{ event.original_date }}</span>{% endif %}
+      {% if not compact %}
+      {% if event.notes %}<p class="reminder-notes">{{ event.notes }}</p>{% endif %}
+      {% if event.occurrence_notes %}<p class="reminder-notes">{{ event.occurrence_notes }}</p>{% endif %}
+      {{ occurrence_action(event, day, origin) }}
+      <a href="{{ url_for('reminders.delete', reminder_id=event.segment_id, occurrence=event.original_date) }}">{{ 'Manage occurrence' if event.recurring else 'Delete' }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro grid(month, weeks, events, carried, today, compact=false, selected=none) %}
+  <div class="calendar-scroll">
+  <table class="calendar-grid {% if compact %}compact-calendar{% endif %}">
+    <caption><a href="{{ url_for('calendar.view', view='month', date=month) }}">{{ month.strftime('%B %Y') }}</a></caption>
+    <thead><tr>
+      {% for label in ('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat') %}
+      <th scope="col">{{ label }}</th>
+      {% endfor %}
+    </tr></thead>
+    <tbody>
+      {% for week in weeks %}
+      <tr>
+        {% for day in week %}
+        <td class="{% if day == today %}calendar-today {% endif %}{% if day == selected %}calendar-selected{% endif %}">
+          {% if day and day.month == month.month %}
+          {% set items = events.get(day, []) %}
+          {% set unfinished_count = carried.get(day, 0) %}
+          <a class="day-link" href="{{ url_for('calendar.view', view='day', date=day) }}" aria-label="{{ day.strftime('%B %d, %Y') }}{% if day == selected %}, selected{% endif %}{% if items %}, {{ items|length }} reminders{% endif %}{% if unfinished_count %}, {{ unfinished_count }} unfinished{% endif %}" {% if day == today %}aria-current="date"{% endif %}>
+            {{ day.day }}{% if items %}<span class="day-count">{{ items|length }}</span>{% endif %}
+          </a>
+          {% if compact and items|selectattr('attachment_count')|list %}
+          <span class="calendar-status">Files</span>
+          {% endif %}
+          {% if unfinished_count %}
+          <span class="unfinished-count long">{{ unfinished_count }} unfinished</span>
+          <a class="unfinished-count short" href="{{ url_for('calendar.view', view='day', date=day) }}" aria-label="{{ unfinished_count }} unfinished reminders on {{ day }}">! {{ unfinished_count }}</a>
+          {% endif %}
+          {% if not compact and items %}
+          <div class="month-items">
+            {{ occurrences(items[:2], day, today, true) }}
+            {% if items|length > 2 %}<a href="{{ url_for('calendar.view', view='day', date=day) }}">View all {{ items|length }}</a>{% endif %}
+          </div>
+          {% endif %}
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endmacro %}

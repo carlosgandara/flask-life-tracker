@@ -1,0 +1,9 @@
+<!-- app/templates/error.html -->
+{% extends "base.html" %}
+{% block content %}
+<section>
+  <h1>Unable to submit</h1>
+  <p>{{ message }}</p>
+  <a href="{{ url_for('main.dashboard') }}">Return to Personal Reminder</a>
+</section>
+{% endblock %}

@@ -1,0 +1,90 @@
+<!-- app/templates/dashboard.html -->
+{% extends "base.html" %}
+{% from "calendar/components.html" import grid, occurrences %}
+{% block title %}Dashboard | Personal Reminder{% endblock %}
+{% block main_class %}calendar-page{% endblock %}
+{% macro pager(key, label) %}
+{% if pages[key] > 1 or queues[key][1] %}
+<nav class="actions pagination" aria-label="{{ label }} pages">
+  {% if pages[key] > 1 %}<a href="{{ url_for('main.dashboard', date=anchor, **dict(pages, **{key: pages[key] - 1})) }}#{{ key }}">Previous</a>{% endif %}
+  <span>Page {{ pages[key] }}</span>
+  {% if queues[key][1] %}<a href="{{ url_for('main.dashboard', date=anchor, **dict(pages, **{key: pages[key] + 1})) }}#{{ key }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+{% block content %}
+<section>
+  <div class="page-heading">
+    <div>
+      <h1>Dashboard</h1>
+      <p><time datetime="{{ today }}">{{ today.strftime('%A, %B %d, %Y') }}</time> · Pacific Time</p>
+      <p class="account-caption">Signed in as {{ user.username }}.</p>
+    </div>
+    <a class="button" href="{{ url_for('reminders.create', date=today) }}">Add reminder</a>
+  </div>
+  <div class="dashboard-agenda">
+    <div class="agenda-group" id="unfinished">
+      <h2>Unfinished reminders <span class="total">{{ totals.unfinished }}</span></h2>
+      {% if queues.unfinished[0] %}{{ occurrences(queues.unfinished[0], today, today, is_carried=true, origin='dashboard') }}{% else %}<p>No unfinished reminders on this page.</p>{% endif %}
+      {{ pager('unfinished', 'Unfinished reminders') }}
+    </div>
+    <div class="agenda-group" id="due">
+      <h2>Scheduled today <span class="total">{{ totals.due }}</span></h2>
+      {% if queues.due[0] %}{{ occurrences(queues.due[0], today, today, origin='dashboard') }}{% else %}<p>No reminders scheduled for today on this page.</p>{% endif %}
+      {{ pager('due', 'Scheduled today') }}
+    </div>
+    <div class="agenda-group" id="upcoming">
+      <h2>Upcoming <span class="total">{{ totals.upcoming }}</span></h2>
+      <p>Next 14 days</p>
+      {% if not queues.upcoming[0] %}<p>No upcoming reminders on this page.</p>{% endif %}
+      {% for item in queues.upcoming[0] %}
+      <h3 class="upcoming-date"><time datetime="{{ item.scheduled_date }}">{{ item.scheduled_date.strftime('%a, %b %d') }}</time></h3>
+      {{ occurrences([item], item.scheduled_date, today, compact=true, origin='dashboard') }}
+      {% endfor %}
+      {{ pager('upcoming', 'Upcoming reminders') }}
+    </div>
+  </div>
+  <h2>Calendar</h2>
+  <nav class="actions calendar-navigation" aria-label="Dashboard calendar dates">
+    {% if previous %}<a href="{{ url_for('main.dashboard', date=previous) }}">Previous month</a>{% endif %}
+    <a href="{{ url_for('main.dashboard') }}">Today</a>
+    {% if following %}<a href="{{ url_for('main.dashboard', date=following) }}">Next month</a>{% endif %}
+  </nav>
+  <div class="dashboard-months">
+    {% for month in months %}{{ grid(month, grids[loop.index0], events, carried, today, true, anchor) }}{% endfor %}
+  </div>
+  {% if totals.plans %}
+  <h2 id="plans">Installment plans <span class="total">{{ totals.plans }}</span></h2>
+  <ul class="reminder-list">
+    {% for plan in queues.plans[0] %}
+    <li>
+      <div>
+        <h3>{{ plan.title }}</h3>
+        {% set balance = plan.balance %}
+        {% if not balance.remaining %}<strong class="completed-status">PAID IN FULL</strong>{% endif %}
+        <p>{{ balance.currency }} {{ balance.paid|money_text }} paid of {{ balance.total|money_text }} · {{ plan.progress_hundredths|money_text }}%</p>
+        <progress aria-label="Payment progress for {{ plan.title }}" value="{{ balance.paid }}" max="{{ balance.total }}"></progress>
+        <p>{{ balance.currency }} {{ balance.remaining|money_text }} remaining{% if plan.estimated is not none %} · {{ plan.estimated }} estimated installments{% endif %}</p>
+      </div>
+      <div class="actions">
+        <a href="{{ url_for('history.index', series=plan.series_id) }}">History</a>
+        {% if balance.remaining and plan.expected %}<a href="{{ url_for('payments.record', reminder_id=plan.reminder_id) }}">Record extra payment</a>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {{ pager('plans', 'Installment plans') }}
+  {% endif %}
+  {% if summary %}
+  <h2>Payments in {{ summary_month.strftime('%B %Y') }}</h2>
+  {% for currency, amounts in summary %}
+  <dl class="financial-summary" aria-label="{{ currency }} payment summary">
+    <div><dt>Scheduled</dt><dd>{{ currency }} {{ amounts.expected|money_text }}</dd></div>
+    <div><dt>Actual, net of reversals</dt><dd>{{ currency }} {{ amounts.actual|money_text }}</dd></div>
+    <div><dt>Outstanding scheduled</dt><dd>{{ currency }} {{ amounts.outstanding|money_text }}</dd></div>
+    <div><dt>Current installment balance</dt><dd>{{ currency }} {{ amounts.installments|money_text }}</dd></div>
+  </dl>
+  {% endfor %}
+  {% endif %}
+</section>
+{% endblock %}

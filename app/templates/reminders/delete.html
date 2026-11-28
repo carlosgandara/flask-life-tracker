@@ -1,0 +1,22 @@
+<!-- app/templates/reminders/delete.html -->
+{% extends "base.html" %}
+{% block title %}Delete reminder | Personal Reminder{% endblock %}
+{% block content %}
+<section>
+  <h1>Delete reminder?</h1>
+  <p>Delete <strong>{{ reminder.title }}</strong> from your reminders?</p>
+  <form class="actions" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if scopes %}
+    <label for="scope">Apply to</label>
+    <select id="scope" name="scope">
+      {% for key, label in scopes.items() %}
+      <option value="{{ key }}" {% if scope == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="danger">{{ "Confirm" if scopes else "Delete reminder" }}</button>
+    <a href="{{ url_for('reminders.index') }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}
